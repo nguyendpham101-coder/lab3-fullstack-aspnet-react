@@ -20,7 +20,7 @@ Hệ thống quản lý và bình chọn trực tuyến (*Online Polling System*
 Các file có đánh dấu **[Lab 3]** là phần mới của bài này, các file còn lại được kế thừa từ Lab 1 và Lab 2.
 
 ```text
-D:\lab2\
+lab3-fullstack-aspnet-react/
 ├── backend/                       # ASP.NET Core Web API (.NET 10)
 │   ├── Controllers/
 │   │   ├── PollsController.cs     # Đầy đủ GET, POST, PUT, DELETE (Lab 2)
@@ -64,18 +64,19 @@ D:\lab2\
 ## 🚀 Hướng dẫn chạy dự án
 
 ### 1. Khởi động Backend (ASP.NET Core API)
-Mở một cửa sổ Terminal:
+Từ thư mục gốc của dự án, mở một cửa sổ Terminal:
 ```bash
-cd D:\lab2\backend
+cd backend
 dotnet run
 ```
 Backend sẽ khởi chạy tại: `http://localhost:5192` (hoặc `https://localhost:7111`).
 *Database `polls.db` (SQLite) được tự động tạo/cập nhật khi khởi động: bảng `Polls` kèm dữ liệu mẫu (Lab 2) và bảng `Users` (Lab 3).*
 
 ### 2. Khởi động Frontend (React)
-Mở một cửa sổ Terminal thứ 2:
+Từ thư mục gốc của dự án, mở một cửa sổ Terminal thứ 2:
 ```bash
-cd D:\lab2\frontend
+cd frontend
+npm install   # chỉ cần chạy ở lần đầu
 npm run dev
 ```
 Truy cập trình duyệt tại địa chỉ: `http://localhost:5173`.
@@ -112,9 +113,8 @@ Truy cập trình duyệt tại địa chỉ: `http://localhost:5173`.
 ---
 
 ## 📤 Hướng dẫn đẩy toàn bộ thư mục lên GitHub để nộp bài
-Mở Terminal tại thư mục gốc `D:\lab2`:
+Mở Terminal tại thư mục gốc của dự án:
 ```bash
-cd D:\lab2
 git init
 git add .
 git commit -m "Hoan thanh Bai Lab 3: Dang ky/Dang nhap voi ASP.NET Core API va React Context"
