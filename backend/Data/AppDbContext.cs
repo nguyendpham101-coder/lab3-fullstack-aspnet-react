@@ -10,10 +10,19 @@ namespace backend.Data
         }
 
         public DbSet<Poll> Polls => Set<Poll>();
+        public DbSet<User> Users => Set<User>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            // Email là duy nhất trong toàn hệ thống
+            modelBuilder.Entity<User>(entity =>
+            {
+                entity.HasIndex(u => u.Email).IsUnique();
+                entity.Property(u => u.Email).IsRequired().HasMaxLength(254);
+                entity.Property(u => u.PasswordHash).IsRequired();
+            });
 
             // Seed initial data giống dữ liệu Lab 1
             modelBuilder.Entity<Poll>().HasData(

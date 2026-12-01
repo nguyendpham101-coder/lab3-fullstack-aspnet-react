@@ -23,6 +23,13 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+// Tự động áp dụng migration (tạo bảng Users, Polls...) khi khởi động
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();

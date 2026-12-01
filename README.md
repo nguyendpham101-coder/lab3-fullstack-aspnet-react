@@ -67,6 +67,19 @@ Truy cập trình duyệt tại địa chỉ: `http://localhost:5173`.
 
 ---
 
+## 🔐 Luồng Đăng ký / Đăng nhập
+
+| Chức năng | Phương thức HTTP | Endpoint API | Mô tả |
+| :--- | :---: | :--- | :--- |
+| **Đăng ký** | `POST` | `/api/auth/register` | Validate email + mật khẩu (≥ 8 ký tự, có chữ và số), lưu user vào bảng `Users` (mật khẩu băm PBKDF2 + salt) |
+| **Đăng nhập** | `POST` | `/api/auth/login` | Query DB theo email, kiểm tra mật khẩu, trả về thông tin user |
+
+- **Frontend:** trang `/register` và `/login` (validate ở client và hiển thị lỗi từ server).
+- **Lưu phiên đăng nhập:** `src/context/AuthContext.jsx` giữ user trong React Context và lưu vào `localStorage` (key `auth_user`), nên refresh trang vẫn còn đăng nhập. Navbar hiển thị email và nút Đăng xuất.
+- **Database:** backend tự áp dụng migration khi khởi động nên bảng `Users` sẽ được tạo trong `polls.db` ở lần chạy đầu tiên.
+
+---
+
 ## 📤 Hướng dẫn đẩy toàn bộ thư mục lên GitHub để nộp bài
 Mở Terminal tại thư mục gốc `D:\lab2`:
 ```bash
