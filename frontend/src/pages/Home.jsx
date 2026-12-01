@@ -1,8 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { pollService } from '../services/pollService';
+import { useAuth } from '../context/AuthContext';
 import './Style.css';
 
 function Home() {
+  // Thông tin user lấy từ AuthContext: chỉ người đã đăng nhập mới được bỏ phiếu / thêm / xóa
+  const { user } = useAuth();
+
   const [polls, setPolls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -22,15 +27,31 @@ function Home() {
   });
 
   // 1. GET: Lấy danh sách bình chọn từ Backend khi load trang
-  const fetchPolls = async () => {
+  const fetchPolls = useCallback(async () => {
     try {
       setLoading(true);
       const data = await pollService.getAll();
+
+      // Đã đăng nhập: lấy các phiếu mà tài khoản này đã bỏ (lưu ở server) để khóa nút bỏ phiếu,
+      // nên refresh trang hay đăng nhập lại vẫn không bỏ phiếu thêm được
+      const votedOptions = {};
+      if (user) {
+        try {
+          const myVotes = await pollService.getMyVotes();
+          myVotes.forEach((v) => {
+            votedOptions[v.pollId] = v.option;
+          });
+        } catch (error) {
+          // 401 (token hết hạn) đã được apiClient xử lý bằng cách đăng xuất
+          console.error('Không lấy được danh sách phiếu đã bỏ:', error);
+        }
+      }
+
       // Khởi tạo các thuộc tính phụ cho client như selectedOption, hasVoted
       const initialized = data.map((p) => ({
         ...p,
-        selectedOption: null,
-        hasVoted: false,
+        selectedOption: votedOptions[p.id] ?? null,
+        hasVoted: votedOptions[p.id] !== undefined,
       }));
       setPolls(initialized);
     } catch (error) {
@@ -39,14 +60,16 @@ function Home() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
 
+  // Tải lại khi đăng nhập / đăng xuất để cập nhật trạng thái "đã bỏ phiếu" theo tài khoản
   useEffect(() => {
     fetchPolls();
-  }, []);
+  }, [fetchPolls]);
 
   // Chọn phương án 1 hoặc 2
   const handleSelectOption = (pollId, optionNum) => {
+    if (!user) return;
     setPolls(
       polls.map((poll) => {
         if (poll.id === pollId && !poll.hasVoted) {
@@ -57,8 +80,13 @@ function Home() {
     );
   };
 
-  // 2. PUT: Xử lý khi bấm nút "Bỏ phiếu ngay" (gửi update số vote lên Backend)
+  // 2. POST /vote: Xử lý khi bấm nút "Bỏ phiếu ngay" (server cộng phiếu, mỗi tài khoản chỉ 1 lần / bình chọn)
   const handleVote = async (pollId) => {
+    if (!user) {
+      alert('Vui lòng đăng nhập để bỏ phiếu!');
+      return;
+    }
+
     const targetPoll = polls.find((p) => p.id === pollId);
     if (!targetPoll) return;
 
@@ -68,43 +96,38 @@ function Home() {
     }
     if (targetPoll.hasVoted) return;
 
-    const updatedPoll = {
-      id: targetPoll.id,
-      category: targetPoll.category,
-      status: targetPoll.status,
-      isEnding: targetPoll.isEnding,
-      title: targetPoll.title,
-      desc: targetPoll.desc,
-      opt1: targetPoll.opt1,
-      votes1: targetPoll.selectedOption === 1 ? targetPoll.votes1 + 1 : targetPoll.votes1,
-      opt2: targetPoll.opt2,
-      votes2: targetPoll.selectedOption === 2 ? targetPoll.votes2 + 1 : targetPoll.votes2,
-    };
-
     try {
-      await pollService.update(pollId, updatedPoll);
-      setPolls(
-        polls.map((poll) => {
-          if (poll.id === pollId) {
-            return {
-              ...poll,
-              votes1: updatedPoll.votes1,
-              votes2: updatedPoll.votes2,
-              hasVoted: true,
-            };
-          }
-          return poll;
-        })
+      // Server trả về số phiếu mới nhất của cuộc bình chọn sau khi ghi nhận phiếu
+      const updatedPoll = await pollService.vote(pollId, targetPoll.selectedOption);
+      setPolls((current) =>
+        current.map((poll) =>
+          poll.id === pollId
+            ? { ...poll, votes1: updatedPoll.votes1, votes2: updatedPoll.votes2, hasVoted: true }
+            : poll
+        )
       );
     } catch (error) {
-      console.error('Lỗi khi gửi phiếu bầu lên backend (PUT):', error);
-      alert('Bỏ phiếu thất bại! Kiểm tra kết nối backend.');
+      const status = error.response?.status;
+      if (status === 409) {
+        // Đã bỏ phiếu rồi (vd. ở tab/thiết bị khác): đồng bộ lại trạng thái từ server
+        alert('Bạn đã bỏ phiếu cho cuộc bình chọn này rồi!');
+        fetchPolls();
+      } else if (status === 401) {
+        alert('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại!');
+      } else {
+        console.error('Lỗi khi gửi phiếu bầu lên backend (POST /vote):', error);
+        alert('Bỏ phiếu thất bại! Kiểm tra kết nối backend.');
+      }
     }
   };
 
   // 3. POST: Thêm mới cuộc bình chọn
   const handleCreatePoll = async (e) => {
     e.preventDefault();
+    if (!user) {
+      alert('Vui lòng đăng nhập để thêm cuộc bình chọn!');
+      return;
+    }
     if (!newPoll.title || !newPoll.opt1 || !newPoll.opt2) {
       alert('Vui lòng điền đầy đủ tiêu đề và 2 phương án!');
       return;
@@ -134,6 +157,10 @@ function Home() {
 
   // 4. DELETE: Xóa cuộc bình chọn
   const handleDeletePoll = async (pollId, title) => {
+    if (!user) {
+      alert('Vui lòng đăng nhập để xóa cuộc bình chọn!');
+      return;
+    }
     if (!window.confirm(`Bạn có chắc muốn xóa cuộc bình chọn "${title}" (DELETE)?`)) {
       return;
     }
@@ -200,25 +227,40 @@ function Home() {
         </div>
       </div>
 
+      {/* Thông báo cho khách chưa đăng nhập */}
+      {!user && (
+        <div className="login-notice" role="note">
+          🔒 Bạn cần <Link to="/login">đăng nhập</Link> hoặc <Link to="/register">đăng ký</Link> để bỏ phiếu,
+          thêm hoặc xóa cuộc bình chọn. Bạn vẫn có thể xem kết quả bình chọn.
+        </div>
+      )}
+
       {/* Tiêu đề & Nút thêm cuộc bình chọn */}
       <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h2>Các cuộc bình chọn nổi bật</h2>
           <p style={{ color: '#64748b', marginTop: '4px', fontSize: '14px' }}>
-            Click trực tiếp vào phương án bạn muốn chọn rồi bấm "Bỏ phiếu ngay" (PUT), hoặc thêm mới (POST), xóa (DELETE)
+            Click trực tiếp vào phương án bạn muốn chọn rồi bấm "Bỏ phiếu ngay" (POST), hoặc thêm mới (POST), xóa (DELETE).
+            Mỗi tài khoản chỉ được bỏ phiếu 1 lần cho mỗi cuộc bình chọn.
           </p>
         </div>
-        <button
-          className="btn-primary"
-          style={{ background: '#10b981', borderColor: '#10b981' }}
-          onClick={() => setShowAddForm(!showAddForm)}
-        >
-          {showAddForm ? '✕ Đóng form' : '+ Thêm bình chọn mới (POST)'}
-        </button>
+        {user ? (
+          <button
+            className="btn-primary"
+            style={{ background: '#10b981', borderColor: '#10b981' }}
+            onClick={() => setShowAddForm(!showAddForm)}
+          >
+            {showAddForm ? '✕ Đóng form' : '+ Thêm bình chọn mới (POST)'}
+          </button>
+        ) : (
+          <Link to="/login" className="btn-login-prompt">
+            🔒 Đăng nhập để thêm bình chọn
+          </Link>
+        )}
       </div>
 
-      {/* Form thêm bình chọn mới (POST) */}
-      {showAddForm && (
+      {/* Form thêm bình chọn mới (POST): chỉ hiện khi đã đăng nhập (đăng xuất thì tự ẩn) */}
+      {showAddForm && user && (
         <form
           onSubmit={handleCreatePoll}
           style={{
@@ -302,6 +344,8 @@ function Home() {
             const total = poll.votes1 + poll.votes2;
             const pct1 = total > 0 ? Math.round((poll.votes1 / total) * 100) : 50;
             const pct2 = total > 0 ? 100 - pct1 : 50;
+            // Khách chưa đăng nhập không được chọn phương án
+            const selected = user ? poll.selectedOption : null;
 
             return (
               <div className="poll-card" key={poll.id}>
@@ -315,37 +359,39 @@ function Home() {
                         {poll.status}
                       </span>
                     </div>
-                    {/* Nút xóa cuộc bình chọn (DELETE) */}
-                    <button
-                      onClick={() => handleDeletePoll(poll.id, poll.title)}
-                      title="Xóa cuộc bình chọn (DELETE)"
-                      style={{
-                        background: '#fee2e2',
-                        color: '#dc2626',
-                        border: 'none',
-                        borderRadius: '4px',
-                        padding: '3px 8px',
-                        cursor: 'pointer',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                      }}
-                    >
-                      Xóa (DELETE)
-                    </button>
+                    {/* Nút xóa cuộc bình chọn (DELETE): chỉ hiện khi đã đăng nhập */}
+                    {user && (
+                      <button
+                        onClick={() => handleDeletePoll(poll.id, poll.title)}
+                        title="Xóa cuộc bình chọn (DELETE)"
+                        style={{
+                          background: '#fee2e2',
+                          color: '#dc2626',
+                          border: 'none',
+                          borderRadius: '4px',
+                          padding: '3px 8px',
+                          cursor: 'pointer',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                        }}
+                      >
+                        Xóa (DELETE)
+                      </button>
+                    )}
                   </div>
                   <h3>{poll.title}</h3>
                   <p className="poll-desc">{poll.desc}</p>
 
                   {/* Phương án 1 */}
                   <div
-                    className={`option-box ${poll.selectedOption === 1 ? 'selected' : ''}`}
+                    className={`option-box ${selected === 1 ? 'selected' : ''} ${user ? '' : 'locked'}`}
                     onClick={() => handleSelectOption(poll.id, 1)}
                   >
                     <div className="option-label">
                       <span>
                         <input
                           type="radio"
-                          checked={poll.selectedOption === 1}
+                          checked={selected === 1}
                           readOnly
                           style={{ marginRight: '8px' }}
                         />
@@ -360,14 +406,14 @@ function Home() {
 
                   {/* Phương án 2 */}
                   <div
-                    className={`option-box ${poll.selectedOption === 2 ? 'selected' : ''}`}
+                    className={`option-box ${selected === 2 ? 'selected' : ''} ${user ? '' : 'locked'}`}
                     onClick={() => handleSelectOption(poll.id, 2)}
                   >
                     <div className="option-label">
                       <span>
                         <input
                           type="radio"
-                          checked={poll.selectedOption === 2}
+                          checked={selected === 2}
                           readOnly
                           style={{ marginRight: '8px' }}
                         />
@@ -383,7 +429,11 @@ function Home() {
 
                 <div className="poll-footer">
                   <span>📊 {total.toLocaleString()} phiếu</span>
-                  {poll.hasVoted ? (
+                  {!user ? (
+                    <Link to="/login" className="btn-login-prompt" style={{ padding: '7px 14px', fontSize: '13px' }}>
+                      🔒 Đăng nhập để bỏ phiếu
+                    </Link>
+                  ) : poll.hasVoted ? (
                     <button className="btn-voted" disabled>
                       ✓ Đã ghi nhận phiếu
                     </button>
@@ -393,7 +443,7 @@ function Home() {
                       style={{ padding: '7px 14px', fontSize: '13px' }}
                       onClick={() => handleVote(poll.id)}
                     >
-                      Bỏ phiếu ngay (PUT)
+                      Bỏ phiếu ngay (POST)
                     </button>
                   )}
                 </div>

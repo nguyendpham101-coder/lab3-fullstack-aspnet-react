@@ -15,10 +15,12 @@ namespace backend.Controllers
         private static readonly string DummyHash = PasswordHasher.Hash("dummy-password-1");
 
         private readonly AppDbContext _context;
+        private readonly TokenService _tokenService;
 
-        public AuthController(AppDbContext context)
+        public AuthController(AppDbContext context, TokenService tokenService)
         {
             _context = context;
+            _tokenService = tokenService;
         }
 
         // POST: api/auth/register
@@ -57,7 +59,7 @@ namespace backend.Controllers
 
         // POST: api/auth/login
         [HttpPost("login")]
-        public async Task<ActionResult<UserResponse>> Login(LoginRequest request)
+        public async Task<ActionResult<LoginResponse>> Login(LoginRequest request)
         {
             var email = NormalizeEmail(request.Email);
 
@@ -72,7 +74,14 @@ namespace backend.Controllers
                 return Unauthorized(new { message = "Email hoặc mật khẩu không đúng." });
             }
 
-            return ToResponse(user);
+            var (token, expiresAt) = _tokenService.CreateToken(user);
+
+            return new LoginResponse
+            {
+                Token = token,
+                ExpiresAt = expiresAt,
+                User = ToResponse(user)
+            };
         }
 
         private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();

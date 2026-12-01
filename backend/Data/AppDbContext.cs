@@ -11,6 +11,7 @@ namespace backend.Data
 
         public DbSet<Poll> Polls => Set<Poll>();
         public DbSet<User> Users => Set<User>();
+        public DbSet<Vote> Votes => Set<Vote>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -22,6 +23,16 @@ namespace backend.Data
                 entity.HasIndex(u => u.Email).IsUnique();
                 entity.Property(u => u.Email).IsRequired().HasMaxLength(254);
                 entity.Property(u => u.PasswordHash).IsRequired();
+            });
+
+            // Mỗi user chỉ được bỏ phiếu một lần cho mỗi cuộc bình chọn (unique trên cặp UserId, PollId).
+            // Xóa poll hoặc user thì các phiếu liên quan bị xóa theo.
+            modelBuilder.Entity<Vote>(entity =>
+            {
+                entity.HasIndex(v => new { v.UserId, v.PollId }).IsUnique();
+                entity.HasOne<User>().WithMany().HasForeignKey(v => v.UserId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasOne<Poll>().WithMany().HasForeignKey(v => v.PollId).OnDelete(DeleteBehavior.Cascade);
+                entity.ToTable(t => t.HasCheckConstraint("CK_Votes_Option", "\"Option\" IN (1, 2)"));
             });
 
             // Seed initial data giống dữ liệu Lab 1

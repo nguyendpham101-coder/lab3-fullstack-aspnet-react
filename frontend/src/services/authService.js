@@ -10,7 +10,8 @@ export const authService = {
     return response.data;
   },
 
-  // POST: Đăng nhập, backend query DB và kiểm tra email/mật khẩu
+  // POST: Đăng nhập, backend query DB và kiểm tra email/mật khẩu.
+  // Trả về { token, expiresAt, user }: token (JWT) dùng để gọi các API cần xác thực
   login: async (email, password) => {
     const response = await axios.post(`${AUTH_API_URL}/login`, { email, password });
     return response.data;

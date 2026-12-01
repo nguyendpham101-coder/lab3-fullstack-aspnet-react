@@ -26,6 +26,14 @@ namespace backend.Models
         public string Password { get; set; } = string.Empty;
     }
 
+    // Kết quả đăng nhập: JWT để gọi các API cần xác thực + thông tin user
+    public class LoginResponse
+    {
+        public string Token { get; set; } = string.Empty;
+        public DateTime ExpiresAt { get; set; }
+        public UserResponse User { get; set; } = new();
+    }
+
     // Thông tin user trả về cho client (không bao gồm mật khẩu/hash)
     public class UserResponse
     {
