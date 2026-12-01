@@ -109,16 +109,3 @@ Truy cập trình duyệt tại địa chỉ: `http://localhost:5173`.
 | **Tạo cuộc bình chọn mới** | `POST` | `/api/polls` | `pollService.create(newPoll)` khi bấm "Thêm bình chọn mới" |
 | **Bỏ phiếu / Cập nhật** | `PUT` | `/api/polls/{id}` | `pollService.update(id, poll)` khi bấm "Bỏ phiếu ngay" |
 | **Xóa cuộc bình chọn** | `DELETE` | `/api/polls/{id}` | `pollService.delete(id)` khi bấm nút "Xóa (DELETE)" |
-
----
-
-## 📤 Hướng dẫn đẩy toàn bộ thư mục lên GitHub để nộp bài
-Mở Terminal tại thư mục gốc của dự án:
-```bash
-git init
-git add .
-git commit -m "Hoan thanh Bai Lab 3: Dang ky/Dang nhap voi ASP.NET Core API va React Context"
-git branch -M main
-git remote add origin <LINK_REPO_GITHUB_CUA_BAN>
-git push -u origin main
-```
